@@ -19,11 +19,13 @@ Find out early whether the data can support the plan.
 
 ## M1: Thin loop and evaluation code
 
-- [ ] Time-based split, with a test that no training row is later than the cutoff
-- [ ] Ranking metrics with confidence intervals bootstrapped by user
-- [ ] Random and popularity baselines
-- [ ] Basic two-tower model with in-batch negatives and exact search
-- [ ] A plain function that takes a user and returns 10 videos
+- [x] Time-based split, with a test that no training row is later than the cutoff
+- [x] Ranking metrics with confidence intervals bootstrapped by user
+- [x] Random and popularity baselines
+- [x] Basic two-tower model with in-batch negatives and exact search
+- [x] A plain function that takes a user and returns 10 videos
+
+**Results:** [M1 results](M1_RESULTS.md)
 
 **Done when:** all three models go through the same evaluation code, and one command reproduces the results table.
 

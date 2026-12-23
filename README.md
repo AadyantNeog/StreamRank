@@ -4,7 +4,7 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
 
-**Status:** M0 is complete: the data is prepared and checked. No models exist yet; M1 is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+**Status:** M0 and M1 are complete: the data is checked, and a first two-tower model roughly ties with popularity ([results](docs/M1_RESULTS.md)). M2, better retrieval, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
 
 ## Setup
 
@@ -15,6 +15,8 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
+On Windows this installs a CPU-only PyTorch. For a GPU, install PyTorch first using the command from [pytorch.org](https://pytorch.org/get-started/locally/).
+
 Download [KuaiRand-Pure.tar.gz](https://zenodo.org/records/10439422) (47MB, MD5 `0820331067a3784d9691136f772b35a7`) into `data/archives/`, then:
 
 ```powershell
@@ -23,6 +25,13 @@ tar -xzf data\archives\KuaiRand-Pure.tar.gz -C data\raw\kuairand-pure --strip-co
 .venv\Scripts\python -m streamrank.prepare
 .venv\Scripts\python -m streamrank.checks
 .venv\Scripts\python -m pytest
+```
+
+Train and compare the models, then get 10 videos for user 17:
+
+```powershell
+.venv\Scripts\python -m streamrank.evaluate
+.venv\Scripts\python -m streamrank.recommend 17
 ```
 
 KuaiRand-1K is only needed for the return analysis and, from M2, large-catalogue tests. Download `KuaiRand-1K.tar.gz` (1.14GB, MD5 `6b0b9c8222d67fcd4c676218edca3f1f`) from the same page, then:
