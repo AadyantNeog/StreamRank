@@ -42,11 +42,13 @@ Find out early whether the data can support the plan.
 
 ## M3: Ranking and the main question
 
-- [ ] Click-only ranker
-- [ ] DCN-v2 ranker, then MMoE with click, watch-time and long-view heads
-- [ ] Check that predicted probabilities are calibrated
-- [ ] Choose score weights on the tuning slice only
-- [ ] Compare click-only and multi-task ranking once on the final test set
+- [x] Click-only ranker
+- [x] DCN-v2 ranker, then MMoE with click, watch-time and long-view heads
+- [x] Check that predicted probabilities are calibrated
+- [x] Choose score weights on the tuning slice only
+- [x] Compare click-only and multi-task ranking once on the final test set
+
+**Results:** [M3 results](M3_RESULTS.md)
 
 **Done when:** the main question has a written answer with confidence intervals, including any trade-offs.
 

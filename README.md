@@ -4,7 +4,9 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
 
-**Status:** M0 to M2 are complete. The two-tower model clearly beats popularity (NDCG@10 0.528 vs 0.489 on the tuning slice), and Qdrant searches 4.37M videos in 12ms at p99 ([results](docs/M2_RESULTS.md)). M3, ranking, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+**Answer:** yes, slightly. In the top 5 videos, long views rise by 1.2% and clicks fall by 1.0% (relative). Watch time rises by about 0.5%, but that varies between training runs. See [the M3 results](docs/M3_RESULTS.md).
+
+**Status:** M0 to M3, the core project, are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. Qdrant searches 4.37M videos in 12ms at p99 ([M2 results](docs/M2_RESULTS.md)). M4, streaming features and serving, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
 
 ## Setup
 

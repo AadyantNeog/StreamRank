@@ -61,3 +61,43 @@ def bootstrap_mean(values: np.ndarray, reps: int = 1000, seed: int = 0) -> tuple
     means = np.array([values[rng.integers(0, len(values), len(values))].mean() for _ in range(reps)])
     low, high = np.quantile(means, [0.025, 0.975])
     return values.mean(), low, high
+
+
+def fit_platt(p: np.ndarray, y: np.ndarray, steps: int = 50) -> tuple[float, float]:
+    """Fit y ~ sigmoid(a * logit(p) + b), which corrects probabilities without changing their order (a > 0)."""
+    x = np.stack([_logit(p), np.ones(len(p))], 1)
+
+    def loss(w):
+        z = x @ w
+        return (np.logaddexp(0, z) - y * z).mean()
+
+    w, current = np.array([1.0, 0.0]), loss(np.array([1.0, 0.0]))
+    for _ in range(steps):
+        q = _sigmoid(x @ w)
+        step = np.linalg.solve(x.T @ (x * (q * (1 - q))[:, None]) + 1e-9 * np.eye(2), x.T @ (y - q))
+        # Newton's method overshoots when predictions start far off, so shorten any step that doesn't help.
+        while (new := loss(w + step)) > current and np.abs(step).max() > 1e-10:
+            step /= 2
+        if new > current or current - new < 1e-12:
+            break
+        w, current = w + step, new
+    return float(w[0]), float(w[1])
+
+
+def apply_platt(p: np.ndarray, ab: tuple[float, float]) -> np.ndarray:
+    return _sigmoid(ab[0] * _logit(p) + ab[1])
+
+
+def calibration_error(p: np.ndarray, y: np.ndarray, bins: int = 10) -> float:
+    """Average gap between predicted and observed rates over equal-sized groups of similar predictions."""
+    groups = np.array_split(np.argsort(p, kind="stable"), bins)
+    return float(sum(len(g) * abs(p[g].mean() - y[g].mean()) for g in groups) / len(p))
+
+
+def _sigmoid(z: np.ndarray) -> np.ndarray:
+    return np.exp(-np.logaddexp(0, -z))
+
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(p, 1e-9, 1 - 1e-9)
+    return np.log(p / (1 - p))

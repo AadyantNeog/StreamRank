@@ -1,0 +1,46 @@
+{
+ "Click only": {
+  "goal": "click",
+  "epochs": 5,
+  "weights": {
+   "click": 1.0
+  },
+  "two_tower_mix": 1.0,
+  "tune_ndcg10": 0.5834,
+  "tune_ndcg10_mixed": 0.589
+ },
+ "Long view only": {
+  "goal": "long_view",
+  "epochs": 5,
+  "weights": {
+   "long_view": 1.0
+  },
+  "two_tower_mix": 1.0,
+  "tune_ndcg10": 0.5253,
+  "tune_ndcg10_mixed": 0.5361
+ },
+ "Multi-task, shared layer": {
+  "goal": "long_view",
+  "epochs": 5,
+  "weights": {
+   "click": 0.0,
+   "long_view": 1.0,
+   "watch": 0.0
+  },
+  "two_tower_mix": 1.0,
+  "tune_ndcg10": 0.5287,
+  "tune_ndcg10_mixed": 0.5362
+ },
+ "Multi-task, MMoE": {
+  "goal": "long_view",
+  "epochs": 5,
+  "weights": {
+   "click": 0.0,
+   "long_view": 1.0,
+   "watch": 0.0
+  },
+  "two_tower_mix": 1.0,
+  "tune_ndcg10": 0.5279,
+  "tune_ndcg10_mixed": 0.5361
+ }
+}
