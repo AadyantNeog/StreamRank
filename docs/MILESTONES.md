@@ -8,14 +8,14 @@ Get a thin version of the loop working, then upgrade one part at a time. Finish 
 
 Find out early whether the data can support the plan.
 
-- [ ] Set up the Python project, tests and a `.gitignore` that excludes data
-- [ ] Download KuaiRand-Pure, verify its checksum and convert it to Parquet
-- [ ] Check row counts against the published table
-- [ ] Check that random videos really are shown at roughly equal rates, overall and by day and tab
-- [ ] Measure click, watch time and long-view distributions, by tab and video duration
-- [ ] Using 1K, check whether return labels vary enough to be useful
+- [x] Set up the Python project, tests and a `.gitignore` that excludes data
+- [x] Download KuaiRand-Pure, verify its checksum and convert it to Parquet
+- [x] Check row counts against the published table
+- [x] Check that random videos really are shown at roughly equal rates, overall and by day and tab
+- [x] Measure click, watch time and long-view distributions, by tab and video duration
+- [x] Using 1K, check whether return labels vary enough to be useful (they don't, so return prediction is dropped)
 
-**Done when:** a short data report states the exposure probability to use, the label definitions, and whether return prediction stays in.
+**Done when:** a short [data report](DATA_REPORT.md) states the exposure probability to use, the label definitions, and whether return prediction stays in.
 
 ## M1: Thin loop and evaluation code
 

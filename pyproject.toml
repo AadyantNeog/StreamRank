@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "streamrank"
+version = "0.1.0"
+description = "Two-stage short-video recommender with bias-aware evaluation"
+requires-python = ">=3.11"
+dependencies = ["duckdb>=1.1", "numpy>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

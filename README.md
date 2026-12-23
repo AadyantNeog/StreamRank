@@ -4,7 +4,35 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
 
-**Status:** planning. Nothing is built yet. See [the milestone plan](docs/MILESTONES.md).
+**Status:** M0 is complete: the data is prepared and checked. No models exist yet; M1 is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+
+## Setup
+
+From the repository root, in PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+```
+
+Download [KuaiRand-Pure.tar.gz](https://zenodo.org/records/10439422) (47MB, MD5 `0820331067a3784d9691136f772b35a7`) into `data/archives/`, then:
+
+```powershell
+mkdir data\raw\kuairand-pure
+tar -xzf data\archives\KuaiRand-Pure.tar.gz -C data\raw\kuairand-pure --strip-components=1
+.venv\Scripts\python -m streamrank.prepare
+.venv\Scripts\python -m streamrank.checks
+.venv\Scripts\python -m pytest
+```
+
+KuaiRand-1K is only needed for the return analysis and, from M2, large-catalogue tests. Download `KuaiRand-1K.tar.gz` (1.14GB, MD5 `6b0b9c8222d67fcd4c676218edca3f1f`) from the same page, then:
+
+```powershell
+mkdir data\raw\kuairand-1k
+tar -xzf data\archives\KuaiRand-1K.tar.gz -C data\raw\kuairand-1k --strip-components=1 --exclude "*video_features_statistic*"
+.venv\Scripts\python -m streamrank.prepare 1k
+.venv\Scripts\python -m streamrank.returns
+```
 
 ## How it works
 
@@ -41,7 +69,7 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 | 1K | 1,000 | 4.37M | 11.7M | 43K | Full user sequences, streaming replay, large-catalogue latency |
 | 27K | 27,285 | 32M | 322M | 1.19M | Stretch goal (46GB) |
 
-**Split:** train on standard logs from 8 to 21 April. Evaluate on random logs from 22 April to 8 May, with an early slice reserved for tuning and the rest kept as the final test set.
+**Split:** train on standard logs from 8 to 21 April. Tune on random logs from 22 to 28 April, and keep those from 29 April to 8 May as the final test set.
 
 ### Data traps
 
@@ -49,12 +77,14 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 - **"Click" has two meanings.** In the single-column interface, `is_click` means the video played past a threshold. Include `tab` as a feature and report results by tab.
 - **Watch time favours long videos.** Report it alongside `long_view` and account for duration.
 - **Pure has incomplete histories.** It keeps only videos in the random pool, so session and return labels must come from 1K or 27K.
+- **All Pure videos were uploaded on 9 to 11 April.** Avoid upload date and raw age as features, because test ages mostly never appear in training.
+- **Some videos have no duration.** Exclude those 239 from long-view training and evaluation.
 - **IDs are re-indexed.** Check how IDs map before joining versions or the supplementary caption file.
 
 ## Evaluation
 
-1. **Ranking quality on random exposures (primary).** For each user, rank the pool videos they were randomly shown, about 43 on average in Pure. Report NDCG@10 and the watch time and long-view rate of the top-ranked videos.
-2. **Policy value (secondary).** Use IPS and Doubly Robust to estimate reward per recommendation. With a uniform draw from 7,583 videos, a policy that always picks one video matches only about 156 of the 1.19M random rows. Estimates will be noisy, so evaluate randomised policies, report effective sample size, and consider grouping videos into categories.
+1. **Ranking quality on random exposures (primary).** For each user, rank the pool videos they were randomly shown (median 18 in the final test set). Report NDCG@5, NDCG@10, AUC within each user, and the watch time and long-view rate of the top-ranked videos.
+2. **Policy value (secondary).** Use IPS and Doubly Robust to estimate reward per recommendation. The draw is close to uniform over videos still in the pool that the user hasn't seen. With up to 7,583 videos, a policy that always picks one video matches only about 156 of the 1.19M random rows. Estimates will be noisy, so evaluate randomised policies, report effective sample size, and consider grouping videos into categories.
 3. **Simulator (separate).** Used for closed-loop bandit experiments and to check IPS and DR against a known true value. Simulator results are never presented as evidence about real users.
 
 All comparisons include confidence intervals, bootstrapped by user.
@@ -71,7 +101,7 @@ All comparisons include confidence intervals, bootstrapped by user.
 
 - There are no real users. A true A/B test is out of scope; the traffic splitter can only be demonstrated on replayed or simulated traffic.
 - Random exposures test individual videos, not whole lists, so claims about list quality rely on the simulator.
-- Return probability is exploratory. One random video has a tiny effect on whether someone returns, and a one-month window hides later returns.
+- Return probability is not modelled. In KuaiRand-1K, 98.7% of sessions are followed by another within 24 hours, and returning is almost unrelated to how the session went.
 - Results on the random pool may not carry over to the full catalogue.
 
 ## Stretch goals
