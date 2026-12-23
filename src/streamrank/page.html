@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamRank demo</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --ink: #191919; --muted: #666; --line: #e2e2e2; --accent: #1f6fc9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #383838; --accent: #6aaef5; } }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 60rem; padding: 2rem 1rem; background: var(--bg); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  h1 { font-size: 1.5rem; margin: 0; } h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  p { color: var(--muted); margin: .25rem 0 1.25rem; }
+  form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-bottom: 1.5rem; }
+  label { display: grid; font-size: .875rem; color: var(--muted); }
+  input, button { font: inherit; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg); color: var(--ink); min-height: 2.75rem; }
+  input { width: 9rem; } button { cursor: pointer; } button[type=submit] { border-color: var(--accent); color: var(--accent); }
+  .columns { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: .375rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 600; font-size: .875rem; color: var(--muted); } th:first-child, td:first-child { text-align: left; }
+  #status { min-height: 1.5rem; }
+</style>
+</head>
+<body>
+<h1>StreamRank</h1>
+<p>Pick a person from the KuaiRand data to see what they watched and what the live system recommends. The data has no titles or pictures, so videos appear as numbers.</p>
+<form id="form">
+  <label>Person (0 to 27284)<input id="user" type="number" min="0" value="20832" required></label>
+  <button type="submit">Recommend</button>
+  <button type="button" id="random">Random person</button>
+</form>
+<p id="status" role="status"></p>
+<div class="columns">
+  <section><h2>Recommended now</h2><table><thead><tr><th>Video</th><th>Length</th><th>Topics</th><th>Score</th><th>Why</th></tr></thead><tbody id="items"></tbody></table></section>
+  <section><h2>Latest long views</h2><table><thead><tr><th>Video</th><th>Length</th><th>Topics</th></tr></thead><tbody id="history"></tbody></table></section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).detail || r.status); return r.json(); };
+const row = cells => { const tr = document.createElement("tr"); for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.append(td); } return tr; };
+const facts = v => [v?.length_s ? Math.round(v.length_s) + "s" : "unknown", v?.topic || "none"];
+async function show() {
+  const user = $("user").value;
+  $("status").textContent = "Loading…";
+  try {
+    const [rec, past] = await Promise.all([get(`/recommend?user_id=${user}&k=10`), get(`/history?user_id=${user}&k=10`)]);
+    const ids = [...rec.items.map(i => i.video_id), ...past.video_ids];
+    const videos = ids.length ? await get("/videos?ids=" + ids.join(",")) : {};
+    $("items").replaceChildren(...rec.items.map(i => row([i.video_id, ...facts(videos[i.video_id]), rec.policy === "popular" ? "" : i.score.toFixed(2),
+      rec.policy === "popular" ? "popular" : i.probability < 0.5 ? "exploring" : "best match"])));
+    $("history").replaceChildren(...(past.video_ids.length ? past.video_ids.map(v => row([v, ...facts(videos[v])])) : [row(["None yet", "", ""])]));
+    const ms = Object.values(rec.timing_ms).reduce((a, b) => a + b, 0);
+    $("status").textContent = `Model ${rec.model_version} answered in ${ms.toFixed(1)}ms` + (rec.policy === "popular" ? ". This person is new, so they get popular videos." : ".");
+  } catch (e) { $("items").replaceChildren(); $("history").replaceChildren(); $("status").textContent = "Something went wrong: " + e.message; }
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); show(); });
+$("random").addEventListener("click", () => { $("user").value = Math.floor(Math.random() * 27285); show(); });
+show();
+</script>
+</body>
+</html>

@@ -103,7 +103,7 @@ Each cell shows the average error, and how often the 95% interval contained the 
 
 M5's values should therefore be read as "one slot in a normal feed", never as the value of a whole list.
 
-**The live API explores too little to evaluate much.** It randomises one slot in ten, 10% of the time. Reaching 500 effective rows would take about 49,000 requests for a policy that picks evenly from 50 other videos, and about 2.5 million for one that always picks a single other video. Exploring 5% in every slot would collect about five times as many random picks.
+**The live API explores too little to evaluate much.** It randomises one slot in ten, 10% of the time. Reaching 500 effective rows would take about 49,000 requests for a policy that picks evenly from 50 other videos, and about 2.5 million for one that always picks a single other video. Exploring 5% in every slot would collect about five times as many random picks, and the API does this since M7.
 
 ## Limits
 
@@ -122,4 +122,4 @@ M5's values should therefore be read as "one slot in a normal feed", never as th
 .venv\Scripts\python -m streamrank.sim_ope
 ```
 
-These need the service file from M4 (`python -m streamrank.bundle build`). The bandit experiment takes about 6 minutes and 6GB of GPU memory. The others take a few minutes at most.
+These need the service file from M4 (`python -m streamrank.bundle`). The bandit experiment takes about 6 minutes and 6GB of GPU memory. The others take a few minutes at most.

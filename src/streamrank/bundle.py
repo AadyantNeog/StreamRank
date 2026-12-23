@@ -1,7 +1,8 @@
 """Everything the live service needs, saved as one versioned file.
 
-  python -m streamrank.bundle build    train both stages on data up to 21 April and save them
-  python -m streamrank.bundle index    load the video vectors into Qdrant
+  python -m streamrank.bundle [SEED]    train both stages on data up to 21 April and save them
+
+Then add the file to the registry (streamrank.registry), which also loads its videos into Qdrant.
 """
 
 import hashlib
@@ -26,10 +27,10 @@ RANKER = "Multi-task, shared layer"  # as good as MMoE in M3, and simpler
 CATALOGUE_FIELDS = ("user_ids", "video_ids", "u_code", "v_code", "u_feat", "v_feat", "tags", "sizes", "n_tags")
 
 
-def build(path: Path = PATH) -> None:
+def build(path: Path = PATH, seed: int = 0) -> None:
     con = connect()
-    tower = train(con, Config(seed=0))
-    cfg = replace(RANKERS[RANKER], seed=0, epochs=json.loads(CHOICES.read_text())[RANKER]["epochs"])
+    tower = train(con, Config(seed=seed))
+    cfg = replace(RANKERS[RANKER], seed=seed, epochs=json.loads(CHOICES.read_text())[RANKER]["epochs"])
     ranker = train_ranker(con, cfg)
     tuning = load_eval(con, "tune")
     p = ranker.predict(tuning.user_id, tuning.video_id)
@@ -92,11 +93,12 @@ def index(path: Path = PATH) -> None:
     bundle = Bundle(path)
     db, name, vectors = QdrantClient("127.0.0.1", grpc_port=6334, prefer_grpc=True), collection(bundle), bundle.towers
     if db.collection_exists(name):
+        if db.count(name).count == len(vectors.video_ids):
+            return  # versions never change, so the videos are already right
         db.delete_collection(name)
     db.create_collection(name, vectors_config=models.VectorParams(
         size=vectors.video_vecs.shape[1], distance=models.Distance.DOT))
     db.upload_collection(name, vectors=vectors.video_vecs, ids=vectors.video_ids.tolist(), wait=True)
-    print(f"{db.count(name).count:,} videos in {name}")
 
 
 def collection(bundle: Bundle) -> str:
@@ -105,7 +107,6 @@ def collection(bundle: Bundle) -> str:
 
 
 if __name__ == "__main__":
-    steps = {"build": build, "index": index}
-    if len(sys.argv) != 2 or sys.argv[1] not in steps:
+    if len(sys.argv) > 2 or not all(a.isdigit() for a in sys.argv[1:]):
         raise SystemExit(__doc__)
-    steps[sys.argv[1]]()
+    build(seed=int(sys.argv[1]) if len(sys.argv) == 2 else 0)

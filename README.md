@@ -1,142 +1,92 @@
 # StreamRank
 
-A short-video recommendation system that runs the full loop: retrieve, rank, explore, log, evaluate and retrain.
+A short-video recommendation system that runs the whole loop: collect events, retrieve, rank, explore, log, evaluate and release. It is built on [KuaiRand](https://github.com/chongminggao/KuaiRand), real logs from the Kuaishou app that include 1.2 million *randomly* shown videos, which makes fair evaluation possible.
 
-**Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
+**The question:** does ranking for deeper engagement beat ranking for clicks?
 
-**Answer:** it gets more long views, at the cost of clicks, but it does not clearly increase watch time.
+**The answer:** it gets more long views, costs some clicks, and does not clearly increase watch time.
 
 - Re-ordering short lists of random videos, the effect is small: long views +1.2%, clicks -1.0% ([M3](docs/M3_RESULTS.md)).
 - Choosing 50 videos from about 7,000, it is larger: an estimated 28.5 long views per 100 instead of 25.5, and 38.5 clicks instead of 41.3 ([M5](docs/M5_RESULTS.md)).
 - Watch time stays about the same, partly because the engagement ranker prefers short videos, which are easier to finish.
 
-**Status:** M0 to M6 are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. The live API answers in 27ms at p99 with 150 requests per second and 7,583 videos, and its features match the training ones exactly ([M4 results](docs/M4_RESULTS.md)). In a simulator, learning from feedback raises minutes watched by 11% over the fixed system ([M6 results](docs/M6_RESULTS.md), simulated only). M7, safe releases and the final write-up, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+## Results
 
-## Setup
+| What | Result | Where |
+|---|---|---|
+| Ranking quality, final test, random videos | NDCG@10 **0.446**, against 0.398 for popularity | [M3](docs/M3_RESULTS.md) |
+| Estimated long views per 100 picks, top 50 | **29.9**, against 24.7 for popularity and 8.9 for random | [M5](docs/M5_RESULTS.md) |
+| Search over 4.37M videos | 99.9% recall for the top 500 in 11.6ms at p99, against 55ms for exact search | [M2](docs/M2_RESULTS.md) |
+| Live and training features | Identical over 2.6M events, with late and repeated events and after a crash | [M4](docs/M4_RESULTS.md) |
+| API speed on a laptop | 27ms at p99 with 150 requests per second, 7,583 videos. Later runs on a busier laptop: 29ms at 50 per second, 35ms at 100 | [M4](docs/M4_RESULTS.md), [M7](docs/M7_RESULTS.md) |
+| Learning from feedback, **simulated** | 11% more minutes watched than the fixed system | [M6](docs/M6_RESULTS.md) |
+| Release check | Blocks 4 of 4 deliberately broken models and passes 2 of 2 healthy ones, after its first version let one through | [M7](docs/M7_RESULTS.md) |
 
-From the repository root, in PowerShell:
+## Try it
+
+You need [Docker](https://docs.docker.com/get-docker/) (running), Python 3.11 or newer, several GB of free memory and a few GB of disk. The code also runs without a GPU, but the whole demo has only been tested with one (RTX 4060 laptop, about 5 minutes for the first run).
 
 ```powershell
+git clone https://github.com/AadyantNeog/StreamRank.git
+cd StreamRank
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m streamrank.demo
 ```
 
-On Windows this installs a CPU-only PyTorch. For a GPU, install PyTorch first using the command from [pytorch.org](https://pytorch.org/get-started/locally/).
+On macOS and Linux, use `.venv/bin/python` instead. On Windows, pip installs a CPU-only PyTorch. For a GPU, install PyTorch first with the command from [pytorch.org](https://pytorch.org/get-started/locally/).
 
-Download [KuaiRand-Pure.tar.gz](https://zenodo.org/records/10439422) (47MB, MD5 `0820331067a3784d9691136f772b35a7`) into `data/archives/`, then:
-
-```powershell
-mkdir data\raw\kuairand-pure
-tar -xzf data\archives\KuaiRand-Pure.tar.gz -C data\raw\kuairand-pure --strip-components=1
-.venv\Scripts\python -m streamrank.prepare
-.venv\Scripts\python -m streamrank.checks
-.venv\Scripts\python -m pytest
-```
-
-Train and compare the models, then get 10 videos for user 17:
-
-```powershell
-.venv\Scripts\python -m streamrank.evaluate
-.venv\Scripts\python -m streamrank.recommend 17
-```
-
-KuaiRand-1K is only needed for the return analysis and, from M2, large-catalogue tests. Download `KuaiRand-1K.tar.gz` (1.14GB, MD5 `6b0b9c8222d67fcd4c676218edca3f1f`) from the same page, then:
-
-```powershell
-mkdir data\raw\kuairand-1k
-tar -xzf data\archives\KuaiRand-1K.tar.gz -C data\raw\kuairand-1k --strip-components=1 --exclude "*video_features_statistic*"
-.venv\Scripts\python -m streamrank.prepare 1k
-.venv\Scripts\python -m streamrank.returns
-```
-
-The search benchmark needs 1K and Docker:
-
-```powershell
-docker compose up -d
-.venv\Scripts\python -m streamrank.ann vectors
-.venv\Scripts\python -m streamrank.ann load
-.venv\Scripts\python -m streamrank.ann bench
-```
-
-To run the live system, follow the steps in [the M4 results](docs/M4_RESULTS.md#run-it).
+The first run downloads the data (47MB), streams 2.6 million events, trains the models, checks them and opens a page where you can pick a person and see their recommendations. Later runs start in seconds.
 
 ## How it works
 
 ```
         ┌───────────────── SERVE (milliseconds) ─────────────────┐
-        │ request → features → retrieve → rank → re-rank → top 10│
+        │ request → features → retrieve → rank → explore → top 10│
         └──────▲──────────────────────────────────────┬──────────┘
-     new model │                                      │ impressions, actions,
-               │                                      ▼ probabilities
+     new model │                                      │ impressions,
+               │                                      ▼ with probabilities
         ┌──────┴───────────┐    history     ┌───────────────────┐
         │ IMPROVE          │◄───────────────│ REMEMBER (seconds)│
         │ train → evaluate │                │ stream → features │
-        │ → shadow → launch│                └─────────┬─────────┘
+        │ → shadow → check │                └─────────┬─────────┘
         └──────────────────┘                          │
                                     fresh features go back to SERVE
 ```
 
-| Part | Design | Baseline it must beat |
+| Part | How | Code |
 |---|---|---|
-| Features | Redpanda → Redis (online), Parquet + DuckDB (offline), shared definitions | n/a |
-| Retrieval | Two-tower model + Qdrant | Popularity |
-| Ranking | DCN-v2 + MMoE: click, watch time, long view | Click-only ranker with the same inputs |
-| Re-ranking | Contextual bandit + MMR diversity | Ranker order with no exploration |
-| Evaluation | Metrics on random exposures, plus IPS and Doubly Robust | n/a |
-| Serving | FastAPI, shadow mode, promotion check | n/a |
+| Events and features | Redpanda → Redis (live) and Parquet (history), with shared definitions | [stream.py](src/streamrank/stream.py), [online.py](src/streamrank/online.py) |
+| Retrieval | Two-tower model with logQ correction, searched with Qdrant | [two_tower.py](src/streamrank/two_tower.py) |
+| Ranking | DCN-v2 predicting click, long view and watch time | [ranker.py](src/streamrank/ranker.py) |
+| Serving | FastAPI, 5% exploration in every slot, every impression logged with its probability | [service.py](src/streamrank/service.py) |
+| Evaluation | Metrics on random impressions, IPS, Doubly Robust and variants | [metrics.py](src/streamrank/metrics.py), [ope.py](src/streamrank/ope.py) |
+| Releases | Versions, shadow mode, automatic check, rollback | [registry.py](src/streamrank/registry.py), [release_check.py](src/streamrank/release_check.py) |
+| Simulator | Viewers fitted on real data, bandits and MMR | [world.py](src/streamrank/world.py), [bandit.py](src/streamrank/bandit.py) |
 
-## Data
+## What didn't work
 
-[KuaiRand](https://github.com/chongminggao/KuaiRand) contains logs from the Kuaishou video app, 8 April to 8 May 2022. A small share of recommendations was replaced with videos drawn at random from a fixed pool. Those rows are far less affected by the original recommender's choices.
+These taught more than the parts that went smoothly.
 
-| Version | Users | Videos | Standard rows | Random rows | Used for |
-|---|---|---|---|---|---|
-| Pure | 27,285 | 7,583 | 1.4M | 1.19M | Main modelling and evaluation |
-| 1K | 1,000 | 4.37M | 11.7M | 43K | Full user sequences, streaming replay, large-catalogue latency |
-| 27K | 27,285 | 32M | 322M | 1.19M | Stretch goal (46GB) |
-
-**Split:** train on standard logs from 8 to 21 April. Tune on random logs from 22 to 28 April, and keep those from 29 April to 8 May as the final test set.
-
-### Data traps
-
-- **Leaky statistics.** `video_features_statistic` holds averages over the whole month, including the test period. Do not use it as a model input. Compute point-in-time statistics from the logs instead.
-- **"Click" has two meanings.** In the single-column interface, `is_click` means the video played past a threshold. Include `tab` as a feature and report results by tab.
-- **Watch time favours long videos.** Report it alongside `long_view` and account for duration.
-- **Pure has incomplete histories.** It keeps only videos in the random pool, so session and return labels must come from 1K or 27K.
-- **All Pure videos were uploaded on 9 to 11 April.** Avoid upload date and raw age as features, because test ages mostly never appear in training.
-- **Some videos have no duration.** Exclude those 239 from long-view training and evaluation.
-- **IDs are re-indexed.** Check how IDs map before joining versions or the supplementary caption file.
-
-## Evaluation
-
-1. **Ranking quality on random exposures (primary).** For each user, rank the pool videos they were randomly shown (median 18 in the final test set). Report NDCG@5, NDCG@10, AUC within each user, and the watch time and long-view rate of the top-ranked videos.
-2. **Policy value (secondary).** Use IPS and Doubly Robust to estimate reward per recommendation. The draw is close to uniform over videos still in the pool that the user hasn't seen. With up to 7,583 videos, a policy that always picks one video matches only about 156 of the 1.19M random rows. Estimates will be noisy, so evaluate randomised policies, report effective sample size, and consider grouping videos into categories.
-3. **Simulator (separate).** Used for closed-loop bandit experiments and to check IPS and DR against a known true value. Simulator results are never presented as evidence about real users.
-
-All comparisons include confidence intervals, bootstrapped by user.
-
-## Success criteria
-
-- Each model is compared with its baseline, and the result is reported whether or not it wins.
-- The main question gets an answer covering clicks, watch time and long views.
-- In the simulator, IPS and DR confidence intervals contain the true value at close to their stated rate.
-- Online and offline feature values agree within a set tolerance in automated tests.
-- p99 latency is under 30ms, reported with catalogue size, request rate and hardware.
+- **The first two-tower model only tied with popularity.** Its training treated popular videos as wrong answers too often. The logQ correction fixed it ([M2](docs/M2_RESULTS.md)).
+- **The first rankers lost to popularity.** They had only seen videos the app chose to show. Testing on the app's own logs would have hidden this. Adding random never-shown videos to training fixed it ([M3](docs/M3_RESULTS.md)).
+- **"Long views" was a flawed goal.** It rewards short videos ([M5](docs/M5_RESULTS.md)).
+- **The data broke its own rule.** The app showed people up to 11% fewer of their best matches than an even draw would. Plain IPS is then far too low, so a sturdier estimator is used ([M5](docs/M5_RESULTS.md)).
+- **MMoE, recent history, live features and Thompson sampling brought no useful gain here** ([M2](docs/M2_RESULTS.md), [M3](docs/M3_RESULTS.md), [M4](docs/M4_RESULTS.md), [M6](docs/M6_RESULTS.md)).
+- **Return prediction was dropped.** 98.7% of sessions are followed by another within a day, whatever people watched ([data report](docs/DATA_REPORT.md)).
+- **The first simulator was too bland, and the first release check let a broken model through** ([M6](docs/M6_RESULTS.md), [M7](docs/M7_RESULTS.md)).
 
 ## Limits
 
-- There are no real users. A true A/B test is out of scope; the traffic splitter can only be demonstrated on replayed or simulated traffic.
-- Random exposures test individual videos, not whole lists, so claims about list quality rely on the simulator.
-- Return probability is not modelled. In KuaiRand-1K, 98.7% of sessions are followed by another within 24 hours, and returning is almost unrelated to how the session went.
-- Results on the random pool may not carry over to the full catalogue.
+- There are no real users. Nothing here is an A/B test, and the simulator's results say nothing about real people.
+- Real-data results cover single videos from a 7,583-video pool in one month of 2022, not whole lists.
+- The final test data was used once for M3's main comparison. M5 used it again as a follow-up, and says so.
+- Speed was measured with everything on one laptop. The full service was not run with 4.37M videos.
 
-## Stretch goals
+## Going further
 
-- Cold start using multilingual text embeddings of KuaiRand's captions, which are mostly Chinese
-- Image embeddings, using a dataset that includes images
-- Slate RL in the simulator
-- Training on KuaiRand-27K
+The [milestones](docs/MILESTONES.md) list what was built in order, and each has a results page with the commands to reproduce it. Run the tests with `.venv\Scripts\python -m pytest`. Tests that need Docker or the data are skipped without them.
 
 ## Data licence
 
-The KuaiRand repository lists a CC BY-SA 4.0 licence. Cite Gao et al., *KuaiRand: An Unbiased Sequential Recommendation Dataset with Randomly Exposed Videos*, CIKM 2022. Raw data should not be committed to this repository.
+The KuaiRand repository lists a CC BY-SA 4.0 licence. Please cite Gao et al., *KuaiRand: An Unbiased Sequential Recommendation Dataset with Randomly Exposed Videos*, CIKM 2022. The data is downloaded, never stored in this repository.

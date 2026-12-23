@@ -1,3 +1,8 @@
+import json
+import threading
+import time
+from types import SimpleNamespace
+
 import duckdb
 import numpy as np
 import pytest
@@ -9,30 +14,36 @@ from streamrank.checks import connect
 from streamrank.prepare import OUT
 from streamrank.ranker import FeatureStore, Ranker
 from streamrank.online import OnlineStore
-from streamrank.service import SHORTLIST, Recommender, choose
+from streamrank.service import SHORTLIST, Ranked, Recommender, Shadow, choose
 from streamrank.stream import FIELDS, HistoryWriter, delivery_order, read_history
 
 needs_data = pytest.mark.skipif(not (OUT / "videos.parquet").exists(), reason="prepared data is missing")
 
 
 def test_choose_without_exploration_is_the_plain_ranking():
-    picks, chances = choose(np.array([1.0, 3, 2, 0]), 3, 0.0, np.random.default_rng(0))
+    rng = np.random.default_rng(0)
+    picks, chances = choose(np.array([1.0, 3, 2, 0]), 3, 0.0, rng)
     assert picks.tolist() == [1, 2, 0] and chances.tolist() == [1, 1, 1]
-    assert len(choose(np.array([1.0]), 10, 0.5, np.random.default_rng(0))[0]) == 1
-    assert len(choose(np.zeros(0), 10, 0.5, np.random.default_rng(0))[0]) == 0
+    # With too few videos left over, nothing is explored and every chance is 1.
+    picks, chances = choose(np.array([1.0, 3, 2, 0]), 3, 0.9, rng)
+    assert picks.tolist() == [1, 2, 0] and chances.tolist() == [1, 1, 1]
+    assert len(choose(np.array([1.0]), 10, 0.5, rng)[0]) == 1
+    assert len(choose(np.zeros(0), 10, 0.5, rng)[0]) == 0
 
 
 def test_logged_chances_match_how_often_videos_are_really_picked():
-    scores, rng, n = np.arange(6.0), np.random.default_rng(0), 60_000
-    counts, claimed = np.zeros(6), {}
+    scores, rng, n = np.arange(9.0), np.random.default_rng(0), 60_000
+    counts, claimed = np.zeros((3, 9)), {}
     for _ in range(n):
         picks, chances = choose(scores, 3, 0.3, rng)
-        assert picks[:2].tolist() == [5, 4] and len(set(picks.tolist())) == 3
-        counts[picks[2]] += 1
-        claimed[int(picks[2])] = chances[2]
-    assert sum(claimed.values()) == pytest.approx(1)  # the slot's chances cover every option
-    for video, chance in claimed.items():
-        assert counts[video] / n == pytest.approx(chance, abs=0.01)
+        assert len(set(picks.tolist())) == 3
+        for slot, (video, chance) in enumerate(zip(picks.tolist(), chances.tolist())):
+            counts[slot, video] += 1
+            claimed[slot, video] = chance
+    for slot in range(3):  # each slot's chances cover every option
+        assert sum(c for (s, _), c in claimed.items() if s == slot) == pytest.approx(1)
+    for (slot, video), chance in claimed.items():
+        assert counts[slot, video] / n == pytest.approx(chance, abs=0.008)
 
 
 def test_history_files_drop_repeated_events(tmp_path):
@@ -61,7 +72,7 @@ def test_replay_order_has_late_and_repeated_events():
 
 
 @needs_data
-@pytest.mark.skipif(not PATH.exists(), reason="run python -m streamrank.bundle build first")
+@pytest.mark.skipif(not PATH.exists(), reason="run python -m streamrank.bundle first")
 def test_serving_scores_equal_offline_scores():
     bundle, con, rng = Bundle(), connect(), np.random.default_rng(0)
     store = FeatureStore(con, bundle.config, "cpu", bundle.catalogue)
@@ -77,7 +88,7 @@ def test_serving_scores_equal_offline_scores():
 
 
 @needs_data
-@pytest.mark.skipif(not PATH.exists(), reason="run python -m streamrank.bundle build first")
+@pytest.mark.skipif(not PATH.exists(), reason="run python -m streamrank.bundle first")
 def test_shortlist_is_the_best_unseen_videos():
     """Against exact scores, for a light user and for one who has seen nearly everything."""
     client, qdrant = redis.Redis(host="127.0.0.1", socket_connect_timeout=1), QdrantClient("127.0.0.1", grpc_port=6334, prefer_grpc=True)
@@ -85,7 +96,7 @@ def test_shortlist_is_the_best_unseen_videos():
     try:
         client.ping()
         if not qdrant.collection_exists(collection(bundle)):
-            pytest.skip("run python -m streamrank.bundle index first")
+            pytest.skip("run python -m streamrank.registry add first")
     except Exception:
         pytest.skip("Redis or Qdrant is not running")
     store = OnlineStore(client, "pytest-service")
@@ -107,3 +118,77 @@ def test_shortlist_is_the_best_unseen_videos():
         assert service.recommend(10**9, 5)["policy"] == "popular"
     finally:
         store.clear()
+
+
+class FakeModel:
+    """Stands in for a Recommender whose answers we control."""
+
+    def __init__(self, ids, fail=False, wait=None):
+        self.bundle, self.ids, self.fail, self.wait = SimpleNamespace(version="candidate"), ids, fail, wait
+
+    def rank(self, user_id):
+        if self.wait:
+            self.wait.wait(5)
+        if self.fail:
+            raise RuntimeError("broken on purpose")
+        return ranked(self.ids)
+
+
+class FakeProducer:
+    def __init__(self):
+        self.rows = []
+
+    def produce(self, topic, value, key):
+        self.rows.append(json.loads(value))
+
+    def poll(self, timeout):
+        pass
+
+
+def ranked(ids):
+    return Ranked(np.array(ids), -np.arange(len(ids), dtype=float), "two_stage", [])
+
+
+def until(condition):
+    end = time.monotonic() + 5
+    while not condition() and time.monotonic() < end:
+        time.sleep(0.01)
+    assert condition()
+
+
+RESPONSE = {"request_id": "r", "user_id": 1, "model_version": "live"}
+
+
+def test_shadow_compares_top_tens_and_records_errors():
+    for model, overlap, error in ((FakeModel([*range(5), *range(50, 60)]), 0.5, None),
+                                  (FakeModel([], fail=True), None, "RuntimeError: broken on purpose")):
+        producer = FakeProducer()
+        shadow = Shadow(model, producer, share=1.0)
+        shadow.offer(RESPONSE, ranked(range(20)))
+        until(lambda: producer.rows)
+        assert producer.rows[0]["overlap"] == overlap and producer.rows[0]["error"] == error
+        shadow.stop()
+
+
+def test_a_stuck_shadow_never_blocks_requests():
+    release = threading.Event()
+    shadow = Shadow(FakeModel([1], wait=release), FakeProducer(), share=1.0)
+    start = time.perf_counter()
+    for _ in range(500):
+        shadow.offer(RESPONSE, ranked([1]))
+    assert time.perf_counter() - start < 0.5
+    assert shadow.dropped >= 500 - 51  # one being worked on and 50 waiting
+    release.set()
+    shadow.stop()
+
+
+def test_shadow_takes_only_its_share():
+    producer = FakeProducer()
+    shadow = Shadow(FakeModel([1]), producer, share=0.2)
+    for _ in range(2000):
+        shadow.offer(RESPONSE, ranked([1]))
+        if shadow.queue.qsize() > 40:
+            time.sleep(0.005)
+    until(lambda: shadow.queue.empty())
+    assert (len(producer.rows) + shadow.dropped) / 2000 == pytest.approx(0.2, abs=0.05)
+    shadow.stop()

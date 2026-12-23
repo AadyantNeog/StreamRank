@@ -90,11 +90,13 @@ Find out early whether the data can support the plan.
 
 ## M7: Safe releases and write-up
 
-- [ ] Model registry with versions and rollback
-- [ ] Shadow mode that compares a candidate with the live model without affecting responses
-- [ ] Automated promotion check covering quality, latency and feature parity
-- [ ] One-command local demo
-- [ ] Final write-up with results, failures and limits
+- [x] Model registry with versions and rollback
+- [x] Shadow mode that compares a candidate with the live model without affecting responses
+- [x] Automated promotion check covering quality, latency and feature parity
+- [x] One-command local demo
+- [x] Final write-up with results, failures and limits
+
+**Results:** [M7 results](M7_RESULTS.md)
 
 **Done when:** a deliberately broken model is blocked by the promotion check, and someone else can run the demo from the README.
 

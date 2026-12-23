@@ -79,8 +79,8 @@ def _sql(path: Path) -> str:
     return path.as_posix().replace("'", "''")
 
 
-def main() -> None:
-    version = sys.argv[1] if len(sys.argv) > 1 else "pure"
+def prepare(version: str = "pure") -> None:
+    """Convert one version of the data and check its row counts."""
     if version == "pure":
         counts = convert()
         raw_rows, expected = {t: n for t, (n, _) in counts.items()}, RAW_ROWS
@@ -97,4 +97,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    prepare(*sys.argv[1:2])

@@ -88,18 +88,22 @@ Every video shown is logged with the request, position, score, model version and
 
 Slots 1 to 9 always hold the best videos, so their probability is 1. The last slot is explored: 10% of the time it is drawn evenly from the rest of the shortlist, and the exact probability is logged. Measured exploration was 10.2%, against 10.0% expected.
 
-Only the last slot has randomness, so only that slot supports off-policy evaluation. M6 replaces this simple rule with a bandit.
+Only the last slot has randomness, so only that slot supports off-policy evaluation.
+
+**Update from M7:** every slot is now explored 5% of the time instead, following the M6 results.
 
 ## Run it
 
 ```powershell
 docker compose up -d
-.venv\Scripts\python -m streamrank.bundle build
-.venv\Scripts\python -m streamrank.bundle index
 .venv\Scripts\python -m streamrank.stream replay
 .venv\Scripts\python -m streamrank.stream consume --stop-when-idle
+.venv\Scripts\python -m streamrank.bundle
 .venv\Scripts\python -m streamrank.parity
+.venv\Scripts\python -m streamrank.registry add
+.venv\Scripts\python -m streamrank.release_check VERSION
+.venv\Scripts\python -m streamrank.registry promote VERSION
 .venv\Scripts\python -m uvicorn streamrank.service:app --port 8000 --workers 2 --no-access-log
 ```
 
-`bundle build` needs a trained configuration from M3, which is in the repository. Run the replay only once. Within 7 days a second replay changes nothing, but after that the repeats are no longer recognised and the video counts would double. To start over, run `docker compose down -v` (this also deletes the Qdrant data) and delete `data/stream`. Then open <http://127.0.0.1:8000/recommend?user_id=17>.
+Since M7, `python -m streamrank.demo` does all of this in one step. `registry add` prints the VERSION to use. Run the replay only once. Within 7 days a second replay changes nothing, but after that the repeats are no longer recognised and the video counts would double. To start over, run `docker compose down -v` (this also deletes the Qdrant data) and delete `data/stream`. Then open <http://127.0.0.1:8000/recommend?user_id=17>.

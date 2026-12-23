@@ -26,7 +26,8 @@ from streamrank.online import OnlineStore, connect_redis
 from streamrank.prepare import ROOT, _sql
 
 BROKER = "127.0.0.1:19092"
-EVENTS, IMPRESSIONS = "events", "impressions"
+EVENTS, IMPRESSIONS, SHADOW = "events", "impressions", "shadow"
+TOPICS = (EVENTS, IMPRESSIONS, SHADOW)
 HISTORY = ROOT / "data" / "stream"
 FIELDS = ("user_id", "video_id", "date", "time_ms", "tab", "is_click", "long_view", "play_time_ms",
           "duration_ms", "is_rand")
@@ -36,7 +37,7 @@ MAX_DELAY_MS = 600_000
 def create_topics() -> None:
     admin = AdminClient({"bootstrap.servers": BROKER})
     existing = admin.list_topics(timeout=10).topics
-    new = [NewTopic(t, num_partitions=4, replication_factor=1) for t in (EVENTS, IMPRESSIONS) if t not in existing]
+    new = [NewTopic(t, num_partitions=4, replication_factor=1) for t in TOPICS if t not in existing]
     for future in admin.create_topics(new).values() if new else ():
         future.result()
 
@@ -120,8 +121,8 @@ def consume(store: OnlineStore, video_ids: np.ndarray, stop_when_idle: bool, flu
     consumer = Consumer({"bootstrap.servers": BROKER, "group.id": f"streamrank-{store.prefix}",
                          "auto.offset.reset": "earliest", "enable.auto.commit": False,
                          "enable.partition.eof": False})
-    consumer.subscribe([EVENTS, IMPRESSIONS])
-    writers = {t: HistoryWriter(HISTORY / store.prefix / t) for t in (EVENTS, IMPRESSIONS)}
+    consumer.subscribe(list(TOPICS))
+    writers = {t: HistoryWriter(HISTORY / store.prefix / t) for t in TOPICS}
     count, new, today, start, idle_since, last_flush = 0, 0, 0, None, time.monotonic(), time.monotonic()
     busy, received = 0.0, 0
 
@@ -168,7 +169,7 @@ def consume(store: OnlineStore, video_ids: np.ndarray, stop_when_idle: bool, flu
     finally:
         finish_batch()
         consumer.close()
-    result = {"events": count, "new": new, "impressions": received - count, "seconds": round(busy, 1)}
+    result = {"events": count, "new": new, "other": received - count, "seconds": round(busy, 1)}
     print(result)
     return result
 
