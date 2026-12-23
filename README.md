@@ -4,9 +4,13 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
 
-**Answer:** yes, slightly. In the top 5 videos, long views rise by 1.2% and clicks fall by 1.0% (relative). Watch time rises by about 0.5%, but that varies between training runs. See [the M3 results](docs/M3_RESULTS.md).
+**Answer:** it gets more long views, at the cost of clicks, but it does not clearly increase watch time.
 
-**Status:** M0 to M4 are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. The live API answers in 27ms at p99 with 150 requests per second and 7,583 videos, and its features match the training ones exactly ([M4 results](docs/M4_RESULTS.md)). M5, off-policy evaluation, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+- Re-ordering short lists of random videos, the effect is small: long views +1.2%, clicks -1.0% ([M3](docs/M3_RESULTS.md)).
+- Choosing 50 videos from about 7,000, it is larger: an estimated 28.5 long views per 100 instead of 25.5, and 38.5 clicks instead of 41.3 ([M5](docs/M5_RESULTS.md)).
+- Watch time stays about the same, partly because the engagement ranker prefers short videos, which are easier to finish.
+
+**Status:** M0 to M5 are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. The live API answers in 27ms at p99 with 150 requests per second and 7,583 videos, and its features match the training ones exactly ([M4 results](docs/M4_RESULTS.md)). M6, the simulator and bandit, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
 
 ## Setup
 

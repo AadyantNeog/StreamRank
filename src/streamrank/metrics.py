@@ -65,23 +65,28 @@ def bootstrap_mean(values: np.ndarray, reps: int = 1000, seed: int = 0) -> tuple
 
 def fit_platt(p: np.ndarray, y: np.ndarray, steps: int = 50) -> tuple[float, float]:
     """Fit y ~ sigmoid(a * logit(p) + b), which corrects probabilities without changing their order (a > 0)."""
-    x = np.stack([_logit(p), np.ones(len(p))], 1)
+    a, b = fit_logistic(np.stack([_logit(p), np.ones(len(p))], 1), y, np.array([1.0, 0.0]), steps)
+    return float(a), float(b)
+
+
+def fit_logistic(x: np.ndarray, y: np.ndarray, start: np.ndarray, steps: int = 50) -> np.ndarray:
+    """Weights w for y ~ sigmoid(x @ w)."""
 
     def loss(w):
         z = x @ w
         return (np.logaddexp(0, z) - y * z).mean()
 
-    w, current = np.array([1.0, 0.0]), loss(np.array([1.0, 0.0]))
+    w, current = start.astype(float), loss(start.astype(float))
     for _ in range(steps):
         q = _sigmoid(x @ w)
-        step = np.linalg.solve(x.T @ (x * (q * (1 - q))[:, None]) + 1e-9 * np.eye(2), x.T @ (y - q))
+        step = np.linalg.solve(x.T @ (x * (q * (1 - q))[:, None]) + 1e-9 * np.eye(len(w)), x.T @ (y - q))
         # Newton's method overshoots when predictions start far off, so shorten any step that doesn't help.
         while (new := loss(w + step)) > current and np.abs(step).max() > 1e-10:
             step /= 2
         if new > current or current - new < 1e-12:
             break
         w, current = w + step, new
-    return float(w[0]), float(w[1])
+    return w
 
 
 def apply_platt(p: np.ndarray, ab: tuple[float, float]) -> np.ndarray:

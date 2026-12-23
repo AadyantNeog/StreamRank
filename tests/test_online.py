@@ -12,13 +12,18 @@ DAYS = np.array([20220429, 20220430, 20220501, 20220502])  # crosses a month end
 VIDEOS = np.arange(3, 60)
 
 
-@pytest.fixture
-def store():
-    client = redis.Redis(host="127.0.0.1", socket_connect_timeout=1)
+@pytest.fixture(scope="module")
+def client():
+    # Docker Desktop can hold the port open while Redis is stopped, so a timeout also means "not running".
     try:
-        client.ping()
-    except redis.ConnectionError:
+        redis.Redis(host="127.0.0.1", socket_connect_timeout=1, socket_timeout=1, retry=None).ping()
+    except (redis.ConnectionError, redis.TimeoutError):
         pytest.skip("Redis is not running")
+    return redis.Redis(host="127.0.0.1")
+
+
+@pytest.fixture
+def store(client):
     s = OnlineStore(client, "pytest")
     s.clear()
     yield s

@@ -67,10 +67,12 @@ Find out early whether the data can support the plan.
 
 ## M5: Off-policy evaluation
 
-- [ ] Implement IPS, self-normalised IPS and Doubly Robust
-- [ ] Test them on small synthetic problems with known answers
-- [ ] Report effective sample size with every estimate
-- [ ] Apply them to randomised versions of the M3 rankers
+- [x] Implement IPS, self-normalised IPS and Doubly Robust
+- [x] Test them on small synthetic problems with known answers
+- [x] Report effective sample size with every estimate
+- [x] Apply them to randomised versions of the M3 rankers
+
+**Results:** [M5 results](M5_RESULTS.md)
 
 **Done when:** estimators recover known values in tests, and real-data estimates state plainly whether they are precise enough to use.
 

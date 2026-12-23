@@ -16,6 +16,8 @@ On the final test slice, the multi-task ranker compared with the click ranker:
 
 Whether that trade is worthwhile is a product decision. The effect is far smaller than the gain from using a model at all: popularity gets 13.5% long views.
 
+**Update from M5:** when rankers choose from the whole pool instead of about 18 videos per user, the trade is larger: more long views, fewer clicks, and no gain in watch time, partly because the engagement ranker prefers short videos. See [the M5 results](M5_RESULTS.md#clicks-vs-engagement-revisited).
+
 ## How the comparison was kept fair
 
 - Both rankers use the same inputs, training rows and layers. Only the outcomes they are trained on differ.
