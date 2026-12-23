@@ -36,16 +36,68 @@ def check_training_window(con: duckdb.DuckDBPyConnection) -> None:
         raise ValueError(f"{late} training rows fall in the evaluation period")
 
 
-def load_positives(con: duckdb.DuckDBPyConnection) -> tuple[np.ndarray, np.ndarray]:
-    """Unique (user, video) pairs with a long view in the training logs.
+@dataclass
+class Positives:
+    """The first long view of each (user, video) pair, sorted by user and time."""
+
+    user_id: np.ndarray
+    video_id: np.ndarray
+    time_ms: np.ndarray
+    date: np.ndarray
+
+
+def load_positives(con: duckdb.DuckDBPyConnection) -> Positives:
+    """Unique long views in the training logs.
 
     Videos without a duration are skipped because their label is unreliable.
     """
     check_training_window(con)
     rows = con.execute("""
-        SELECT DISTINCT user_id, video_id FROM log_standard_early
-        WHERE long_view = 1 AND duration_ms > 0 ORDER BY user_id, video_id""").fetchnumpy()
-    return rows["user_id"], rows["video_id"]
+        SELECT user_id, video_id, min(time_ms) AS time_ms, min(date) AS date FROM log_standard_early
+        WHERE long_view = 1 AND duration_ms > 0 GROUP BY ALL ORDER BY user_id, time_ms, video_id""").fetchnumpy()
+    return Positives(rows["user_id"], rows["video_id"], rows["time_ms"], rows["date"])
+
+
+def past_rows(users: np.ndarray, times: np.ndarray, length: int) -> np.ndarray:
+    """For each row, the indices of the same user's latest `length` earlier rows, or -1.
+
+    Rows must be sorted by user and time. "Earlier" is strict, so a row never
+    sees itself or anything that happened at the same moment.
+    """
+    n = len(users)
+    new_block = np.r_[True, (users[1:] != users[:-1]) | (times[1:] != times[:-1])]
+    block_start = np.maximum.accumulate(np.where(new_block, np.arange(n), 0))
+    index = block_start[:, None] - 1 - np.arange(length)[None, :]
+    valid = index >= 0
+    valid &= users[np.maximum(index, 0)] == users[:, None]
+    return np.where(valid, index, -1)
+
+
+def daily_video_stats(con: duckdb.DuckDBPyConnection, video_ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """What was known about each video at the start of each day.
+
+    Returns the dates and an array [date, video, 3] holding log long views and
+    log impressions, each relative to the average video, and a smoothed long-view
+    rate relative to the overall rate. The last date is the day after training.
+    """
+    check_training_window(con)
+    rows = con.execute("""
+        SELECT date, video_id, count(*) AS shown, sum(long_view) AS good
+        FROM log_standard_early GROUP BY 1, 2""").fetchnumpy()
+    days = np.unique(rows["date"])
+    column = np.searchsorted(video_ids, rows["video_id"])
+    totals = np.zeros((2, len(days) + 1, len(video_ids)))
+    day = np.searchsorted(days, rows["date"]) + 1  # a day's events count from the next day on
+    np.add.at(totals[0], (day, column), rows["shown"].astype(float))
+    np.add.at(totals[1], (day, column), rows["good"].astype(float))
+    shown, good = totals.cumsum(1)
+    rate = (good.sum(1, keepdims=True) + 1) / (shown.sum(1, keepdims=True) + 3)
+    stats = np.stack([
+        np.log((good + 1) / (good.mean(1, keepdims=True) + 1)),
+        np.log((shown + 1) / (shown.mean(1, keepdims=True) + 1)),
+        np.log((good + 20 * rate) / (shown + 20) / rate),
+    ], axis=2)
+    return np.r_[days, TRAIN_END + 1], stats.astype(np.float32)
 
 
 def load_eval(con: duckdb.DuckDBPyConnection, name: str) -> EvalLists:

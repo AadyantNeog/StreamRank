@@ -4,7 +4,7 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Main question:** does ranking for deeper engagement (watch time, long views) beat ranking for clicks, when measured on randomly shown videos instead of biased logs?
 
-**Status:** M0 and M1 are complete: the data is checked, and a first two-tower model roughly ties with popularity ([results](docs/M1_RESULTS.md)). M2, better retrieval, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+**Status:** M0 to M2 are complete. The two-tower model clearly beats popularity (NDCG@10 0.528 vs 0.489 on the tuning slice), and Qdrant searches 4.37M videos in 12ms at p99 ([results](docs/M2_RESULTS.md)). M3, ranking, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
 
 ## Setup
 
@@ -41,6 +41,15 @@ mkdir data\raw\kuairand-1k
 tar -xzf data\archives\KuaiRand-1K.tar.gz -C data\raw\kuairand-1k --strip-components=1 --exclude "*video_features_statistic*"
 .venv\Scripts\python -m streamrank.prepare 1k
 .venv\Scripts\python -m streamrank.returns
+```
+
+The search benchmark needs 1K and Docker:
+
+```powershell
+docker compose up -d
+.venv\Scripts\python -m streamrank.ann vectors
+.venv\Scripts\python -m streamrank.ann load
+.venv\Scripts\python -m streamrank.ann bench
 ```
 
 ## How it works

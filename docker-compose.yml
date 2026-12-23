@@ -1,0 +1,11 @@
+# Local services for StreamRank. Ports are open to this machine only.
+name: streamrank
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    ports: ["127.0.0.1:6333:6333", "127.0.0.1:6334:6334"]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes: ["qdrant:/qdrant/storage"]
+volumes:
+  qdrant:

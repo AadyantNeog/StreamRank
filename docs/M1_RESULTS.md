@@ -2,7 +2,7 @@
 
 **Result:** the basic two-tower model does not clearly beat popularity. It has learned personal taste, but in-batch training makes it ignore how popular a video is. M2's logQ correction targets exactly this.
 
-Reproduce the first table with `python -m streamrank.evaluate` (about 30 seconds on an RTX 4060 laptop GPU).
+These numbers are from the M1 commit (`5c9ac79`). The default model has since improved, so `python -m streamrank.evaluate` now gives the [M2](M2_RESULTS.md) model. `python -m streamrank.ablate` still includes the M1 version, with small differences because data loading changed.
 
 ## Setup
 

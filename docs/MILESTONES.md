@@ -31,10 +31,12 @@ Find out early whether the data can support the plan.
 
 ## M2: Better retrieval
 
-- [ ] Point-in-time user history and video statistics
-- [ ] Add logQ correction and measure its effect
-- [ ] Add Qdrant and compare its recall and speed with exact search
-- [ ] Load-test the index with 1K's 4.37M videos (Pure is too small for ANN to matter)
+- [x] Point-in-time user history and video statistics
+- [x] Add logQ correction and measure its effect
+- [x] Add Qdrant and compare its recall and speed with exact search
+- [x] Load-test the index with 1K's 4.37M videos (Pure is too small for ANN to matter)
+
+**Results:** [M2 results](M2_RESULTS.md)
 
 **Done when:** there is a recall vs latency chart, and an ablation showing what each change added.
 
