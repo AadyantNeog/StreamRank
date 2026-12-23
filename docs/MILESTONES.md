@@ -78,11 +78,13 @@ Find out early whether the data can support the plan.
 
 ## M6: Simulator and bandit
 
-- [ ] Build a user simulator, keeping its reward model separate from the ranker so the ranker isn't graded by itself
-- [ ] Compare greedy, epsilon-greedy and Thompson sampling
-- [ ] Add MMR and measure the diversity vs engagement trade-off
-- [ ] Check IPS and DR against the simulator's true values
-- [ ] Repeat with different simulator assumptions and random seeds
+- [x] Build a user simulator, keeping its reward model separate from the ranker so the ranker isn't graded by itself
+- [x] Compare greedy, epsilon-greedy and Thompson sampling
+- [x] Add MMR and measure the diversity vs engagement trade-off
+- [x] Check IPS and DR against the simulator's true values
+- [x] Repeat with different simulator assumptions and random seeds
+
+**Results:** [M6 results](M6_RESULTS.md)
 
 **Done when:** the bandit's gain or loss is reported across several simulator settings, clearly labelled as simulated.
 
