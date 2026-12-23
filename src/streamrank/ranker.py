@@ -14,7 +14,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from streamrank.data import check_training_window, daily_video_stats, load_positives
+from streamrank.data import TRAIN_EVENTS, check_training_window, daily_video_stats, load_positives
 from streamrank.two_tower import (
     USER_FEATURES, VIDEO_FEATURES, _id_codes, _load_features, _load_tags, _positions, _width,
 )
@@ -115,12 +115,11 @@ class Network(nn.Module):
         return [head(h)[:, 0] for head, h in zip(self.heads, self.mix(self.deep(x)))]
 
 
-class FeatureStore:
-    """Everything known about users and videos, looked up as of a given moment."""
+class Catalogue:
+    """Fixed facts about users and videos, already turned into numbers for the network."""
 
-    def __init__(self, con: duckdb.DuckDBPyConnection, cfg: RankConfig, device: str):
+    def __init__(self, con: duckdb.DuckDBPyConnection, device: str):
         check_training_window(con)
-        self.device, self.cfg = device, cfg
         self.user_ids, u_feat, u_sizes = _load_features(con, "users", "user_id", USER_FEATURES)
         buckets = """(SELECT *, CASE WHEN video_duration > 0 THEN floor(2 * log2(video_duration / 1000)) END
                       AS duration_bucket FROM videos)"""
@@ -132,14 +131,31 @@ class FeatureStore:
         self.u_feat, self.v_feat, self.tags = u_feat.to(device), v_feat.to(device), tags.to(device)
         self.sizes = u_sizes + v_sizes
 
-        pos = load_positives(con)
+    def inputs(self, u, v, tab, history_codes, stats) -> tuple:
+        """Network inputs for rows of users and videos. Training and the live service both use this."""
+        features = torch.cat([self.u_feat[u], self.v_feat[v]], 1)
+        return self.u_code[u], self.v_code[v], features, self.tags[v], tab, history_codes, stats
+
+
+class FeatureStore:
+    """Offline features: the catalogue, plus changing facts looked up as of a given moment."""
+
+    def __init__(
+        self, con: duckdb.DuckDBPyConnection, cfg: RankConfig, device: str,
+        catalogue: Catalogue | None = None, events: str = TRAIN_EVENTS,
+    ):
+        self.device, self.cfg = device, cfg
+        self.catalogue = catalogue or Catalogue(con, device)
+        self.user_ids, self.video_ids = self.catalogue.user_ids, self.catalogue.video_ids
+        pos = load_positives(con, events)
         self.pos_user = _positions(self.user_ids, pos.user_id)
         self.pos_key = self.pos_user * TIME_SPAN + pos.time_ms
+        self.pos_video = pos.video_id
         self.pos_code = torch.cat([  # the extra 0 at the end is what index -1 picks: padding
-            self.v_code[torch.tensor(_positions(self.video_ids, pos.video_id), device=device)],
+            self.catalogue.v_code[torch.tensor(_positions(self.video_ids, pos.video_id), device=device)],
             torch.zeros(1, dtype=torch.long, device=device),
         ])
-        self.dates, stats = daily_video_stats(con, self.video_ids)
+        self.dates, stats = daily_video_stats(con, self.video_ids, events)
         self.stats = torch.tensor(stats, device=device)
 
     def history_rows(self, user_row: np.ndarray, time_ms: np.ndarray | None) -> np.ndarray:
@@ -159,9 +175,7 @@ class FeatureStore:
         return tuple(torch.tensor(x, device=self.device) for x in (u, v, day, tab, history))
 
     def inputs(self, u, v, day, tab, history) -> tuple:
-        features = torch.cat([self.u_feat[u], self.v_feat[v]], 1)
-        return (self.u_code[u], self.v_code[v], features, self.tags[v], tab,
-                self.pos_code[history.long()], self.stats[day, v])
+        return self.catalogue.inputs(u, v, tab, self.pos_code[history.long()], self.stats[day, v])
 
 
 @dataclass
@@ -173,10 +187,15 @@ class Ranker:
     watch_std: float
 
     @torch.no_grad()
-    def predict(self, user_ids: np.ndarray, video_ids: np.ndarray, batch: int = 32768) -> dict[str, np.ndarray]:
-        """Click and long-view probabilities, and predicted log(1 + watch seconds)."""
+    def predict(
+        self, user_ids: np.ndarray, video_ids: np.ndarray, time_ms=None, date=None, batch: int = 32768
+    ) -> dict[str, np.ndarray]:
+        """Click and long-view probabilities, and predicted log(1 + watch seconds).
+
+        Without `time_ms` and `date`, features are those known at the end of the store's events.
+        """
         self.network.eval()
-        rows = self.store.rows(user_ids, video_ids)
+        rows = self.store.rows(user_ids, video_ids, time_ms, date)
         parts = [self.network(*self.store.inputs(*(r[i] for r in rows)))
                  for i in torch.arange(len(user_ids), device=self.store.device).split(batch)]
         out = {}
@@ -214,7 +233,8 @@ def train_ranker(con: duckdb.DuckDBPyConnection, cfg: RankConfig = RankConfig(),
     nothing = torch.tensor([[-mean / std if t == "watch" else 0.0 for t in cfg.tasks]], device=device)
 
     network = Network(
-        cfg, int(store.u_code.max()) + 1, int(store.v_code.max()) + 1, store.sizes, store.n_tags,
+        cfg, int(store.catalogue.u_code.max()) + 1, int(store.catalogue.v_code.max()) + 1,
+        store.catalogue.sizes, store.catalogue.n_tags,
         n_tabs=max(int(data["tab"].max()), MAIN_FEED) + 1,
     ).to(device)
     ranker = Ranker(network, store, cfg.tasks, mean, std)

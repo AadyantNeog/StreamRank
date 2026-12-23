@@ -62,7 +62,7 @@ def test_training_learns_which_group_likes_what(extras):
                    CASE WHEN range = 39 THEN NULL ELSE '1,2' END AS tag FROM range(40)""")
     con.execute("""CREATE TABLE log_standard_early AS
         SELECT u.range AS user_id, v.range AS video_id, 20220410 AS date, hash(u.range * 1000 + v.range) % 1000000 AS time_ms, 1 AS long_view,
-               20000 AS duration_ms
+               20000 AS duration_ms, 0 AS is_rand
         FROM range(200) u, range(40) v WHERE u.range % 2 = v.range % 2 AND (u.range * 7 + v.range) % 3 > 0""")
     con.execute("CREATE TABLE log_random AS SELECT 1000000 AS time_ms")
     model = train(con, Config(dim=16, hidden=32, epochs=30, batch_size=128, lr=0.01,

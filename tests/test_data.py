@@ -13,12 +13,12 @@ def con():
     c = duckdb.connect()
     for table in ("log_standard_early", "log_random"):
         c.execute(f"""CREATE TABLE {table} (user_id INT, video_id INT, date INT, time_ms BIGINT, tab INT,
-                      is_click INT, long_view INT, play_time_ms INT, duration_ms INT)""")
-    c.execute("""INSERT INTO log_standard_early VALUES
+                      is_click INT, long_view INT, play_time_ms INT, duration_ms INT, is_rand INT DEFAULT 0)""")
+    c.execute("""INSERT INTO log_standard_early (user_id, video_id, date, time_ms, tab, is_click, long_view, play_time_ms, duration_ms) VALUES
         (1, 10, 20220420, 100, 1, 1, 1, 9000, 9000), (1, 10, 20220421, 200, 1, 1, 1, 9000, 9000),
         (2, 10, 20220421, 210, 1, 0, 0, 0, 9000), (1, 11, 20220421, 300, 1, 1, 1, 9000, 0),
         (2, 12, 20220421, 310, 1, 1, 1, 9000, 9000)""")
-    c.execute(f"""INSERT INTO log_random VALUES
+    c.execute(f"""INSERT INTO log_random (user_id, video_id, date, time_ms, tab, is_click, long_view, play_time_ms, duration_ms) VALUES
         (1, 12, 20220422, {DAY}, 1, 1, 1, 9000, 9000), (1, 13, 20220428, {DAY + 1}, 1, 0, 0, 0, 9000),
         (1, 14, 20220429, {DAY + 2}, 1, 0, 0, 0, 9000), (1, 15, 20220423, {DAY + 3}, 2, 0, 0, 0, 9000),
         (1, 16, 20220423, {DAY + 4}, 1, 0, 0, 0, 0)""")
@@ -27,7 +27,7 @@ def con():
 
 def test_no_training_row_after_the_cutoff(con):
     check_training_window(con)
-    con.execute(f"INSERT INTO log_standard_early VALUES (1, 9, 20220421, {DAY}, 1, 1, 1, 1, 1)")
+    con.execute(f"INSERT INTO log_standard_early (user_id, video_id, date, time_ms, tab, is_click, long_view, play_time_ms, duration_ms) VALUES (1, 9, 20220421, {DAY}, 1, 1, 1, 1, 1)")
     for load in (check_training_window, load_positives, PopularityModel):
         with pytest.raises(ValueError, match="evaluation period"):
             load(con)
@@ -68,6 +68,6 @@ def test_video_stats_use_only_earlier_days(con):
     assert stats[1, 0, 0] == pytest.approx(np.log(2 / 1.25), rel=1e-5)
     assert stats[1, 1, 0] == stats[1, 2, 0] == pytest.approx(np.log(1 / 1.25), rel=1e-5)
     # Changing the last day's events must not change what earlier days knew.
-    con.execute("INSERT INTO log_standard_early SELECT 3, 13, 20220421, 400, 1, 1, 1, 9000, 9000 FROM range(50)")
+    con.execute("INSERT INTO log_standard_early (user_id, video_id, date, time_ms, tab, is_click, long_view, play_time_ms, duration_ms) SELECT 3, 13, 20220421, 400, 1, 1, 1, 9000, 9000 FROM range(50)")
     again = daily_video_stats(con, ids)[1]
     assert (again[:2] == stats[:2]).all() and (again[2] != stats[2]).any()

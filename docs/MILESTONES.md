@@ -54,12 +54,14 @@ Find out early whether the data can support the plan.
 
 ## M4: Streaming features and serving
 
-- [ ] Replay logs through Redpanda in time order
-- [ ] Update online features in Redis and write history to Parquet
-- [ ] Parity tests comparing online and offline values, including late and duplicate events
-- [ ] FastAPI service covering features, retrieval and ranking
-- [ ] Log every impression with its model version and selection probability
-- [ ] Load test with a latency breakdown by stage
+- [x] Replay logs through Redpanda in time order
+- [x] Update online features in Redis and write history to Parquet
+- [x] Parity tests comparing online and offline values, including late and duplicate events
+- [x] FastAPI service covering features, retrieval and ranking
+- [x] Log every impression with its model version and selection probability
+- [x] Load test with a latency breakdown by stage
+
+**Results:** [M4 results](M4_RESULTS.md)
 
 **Done when:** parity tests pass, and p99 is reported with catalogue size, request rate and hardware.
 

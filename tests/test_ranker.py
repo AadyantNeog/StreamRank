@@ -21,7 +21,7 @@ def con():
         SELECT u.range AS user_id, v.range AS video_id, 20220410 + (hash(u.range + 100 * v.range) % 3)::INT AS date,
                (hash(u.range + 100 * v.range) % 3) * 1000 + hash(v.range + 100 * u.range) % 1000 AS time_ms, 1 AS tab,
                (v.range < 20)::INT AS is_click, (u.range % 2 = v.range % 2)::INT AS long_view,
-               20000 * (u.range % 2 = v.range % 2)::INT AS play_time_ms, 20000 AS duration_ms
+               20000 * (u.range % 2 = v.range % 2)::INT AS play_time_ms, 20000 AS duration_ms, 0 AS is_rand
         FROM range(100) u, range(40) v WHERE hash(u.range * 41 + v.range) % 4 > 0""")
     c.execute("CREATE TABLE log_random AS SELECT 1000000 AS time_ms")
     return c

@@ -6,7 +6,7 @@ A short-video recommendation system that runs the full loop: retrieve, rank, exp
 
 **Answer:** yes, slightly. In the top 5 videos, long views rise by 1.2% and clicks fall by 1.0% (relative). Watch time rises by about 0.5%, but that varies between training runs. See [the M3 results](docs/M3_RESULTS.md).
 
-**Status:** M0 to M3, the core project, are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. Qdrant searches 4.37M videos in 12ms at p99 ([M2 results](docs/M2_RESULTS.md)). M4, streaming features and serving, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
+**Status:** M0 to M4 are complete. On the final test data, retrieval plus ranking reaches NDCG@10 of 0.446, against 0.398 for popularity. The live API answers in 27ms at p99 with 150 requests per second and 7,583 videos, and its features match the training ones exactly ([M4 results](docs/M4_RESULTS.md)). M5, off-policy evaluation, is next. See [the milestone plan](docs/MILESTONES.md) and [the data report](docs/DATA_REPORT.md).
 
 ## Setup
 
@@ -53,6 +53,8 @@ docker compose up -d
 .venv\Scripts\python -m streamrank.ann load
 .venv\Scripts\python -m streamrank.ann bench
 ```
+
+To run the live system, follow the steps in [the M4 results](docs/M4_RESULTS.md#run-it).
 
 ## How it works
 

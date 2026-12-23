@@ -7,6 +7,7 @@ import numpy as np
 
 # Local (Shanghai) dates, inclusive. Training stops before the random logs start.
 TRAIN_END = 20220421
+TRAIN_EVENTS = "log_standard_early"
 SLICES = {"tune": (20220422, 20220428), "test": (20220429, 20220508)}
 
 
@@ -19,6 +20,8 @@ class EvalLists:
     click: np.ndarray
     long_view: np.ndarray
     watch_s: np.ndarray
+    time_ms: np.ndarray | None = None
+    date: np.ndarray | None = None
 
 
 def cutoff_ms(con: duckdb.DuckDBPyConnection) -> int:
@@ -46,14 +49,15 @@ class Positives:
     date: np.ndarray
 
 
-def load_positives(con: duckdb.DuckDBPyConnection) -> Positives:
-    """Unique long views in the training logs.
+def load_positives(con: duckdb.DuckDBPyConnection, events: str = TRAIN_EVENTS) -> Positives:
+    """Unique long views in the training logs, or in another table of events.
 
     Videos without a duration are skipped because their label is unreliable.
     """
-    check_training_window(con)
-    rows = con.execute("""
-        SELECT user_id, video_id, min(time_ms) AS time_ms, min(date) AS date FROM log_standard_early
+    if events == TRAIN_EVENTS:
+        check_training_window(con)
+    rows = con.execute(f"""
+        SELECT user_id, video_id, min(time_ms) AS time_ms, min(date) AS date FROM {events}
         WHERE long_view = 1 AND duration_ms > 0 GROUP BY ALL ORDER BY user_id, time_ms, video_id""").fetchnumpy()
     return Positives(rows["user_id"], rows["video_id"], rows["time_ms"], rows["date"])
 
@@ -73,17 +77,29 @@ def past_rows(users: np.ndarray, times: np.ndarray, length: int) -> np.ndarray:
     return np.where(valid, index, -1)
 
 
-def daily_video_stats(con: duckdb.DuckDBPyConnection, video_ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def create_all_events(con: duckdb.DuckDBPyConnection) -> str:
+    """A view of every logged event, before and after training ends. Returns its name."""
+    con.execute("""CREATE OR REPLACE TEMP VIEW all_events AS
+        SELECT * FROM log_standard_early UNION ALL SELECT * FROM log_standard_late UNION ALL SELECT * FROM log_random""")
+    return "all_events"
+
+
+def daily_video_stats(
+    con: duckdb.DuckDBPyConnection, video_ids: np.ndarray, events: str = TRAIN_EVENTS
+) -> tuple[np.ndarray, np.ndarray]:
     """What was known about each video at the start of each day.
 
     Returns the dates and an array [date, video, 3] holding log long views and
     log impressions, each relative to the average video, and a smoothed long-view
-    rate relative to the overall rate. The last date is the day after training.
+    rate relative to the overall rate. The last date stands for the day after the
+    last event. Random impressions are not counted, because they say nothing about
+    what the app chose to show.
     """
-    check_training_window(con)
-    rows = con.execute("""
+    if events == TRAIN_EVENTS:
+        check_training_window(con)
+    rows = con.execute(f"""
         SELECT date, video_id, count(*) AS shown, sum(long_view) AS good
-        FROM log_standard_early GROUP BY 1, 2""").fetchnumpy()
+        FROM {events} WHERE is_rand = 0 GROUP BY 1, 2""").fetchnumpy()
     days = np.unique(rows["date"])
     column = np.searchsorted(video_ids, rows["video_id"])
     totals = np.zeros((2, len(days) + 1, len(video_ids)))
@@ -91,13 +107,20 @@ def daily_video_stats(con: duckdb.DuckDBPyConnection, video_ids: np.ndarray) -> 
     np.add.at(totals[0], (day, column), rows["shown"].astype(float))
     np.add.at(totals[1], (day, column), rows["good"].astype(float))
     shown, good = totals.cumsum(1)
-    rate = (good.sum(1, keepdims=True) + 1) / (shown.sum(1, keepdims=True) + 3)
-    stats = np.stack([
-        np.log((good + 1) / (good.mean(1, keepdims=True) + 1)),
-        np.log((shown + 1) / (shown.mean(1, keepdims=True) + 1)),
+    return np.r_[days, days[-1] + 1], video_stats(shown, good)
+
+
+def video_stats(shown: np.ndarray, good: np.ndarray) -> np.ndarray:
+    """The three statistics, from total impressions and long views per video (last axis = videos).
+
+    Training and the live service both call this, so the two cannot drift apart.
+    """
+    rate = (good.sum(-1, keepdims=True) + 1) / (shown.sum(-1, keepdims=True) + 3)
+    return np.stack([
+        np.log((good + 1) / (good.mean(-1, keepdims=True) + 1)),
+        np.log((shown + 1) / (shown.mean(-1, keepdims=True) + 1)),
         np.log((good + 20 * rate) / (shown + 20) / rate),
-    ], axis=2)
-    return np.r_[days, TRAIN_END + 1], stats.astype(np.float32)
+    ], axis=-1).astype(np.float32)
 
 
 def load_eval(con: duckdb.DuckDBPyConnection, name: str) -> EvalLists:
@@ -109,7 +132,8 @@ def load_eval(con: duckdb.DuckDBPyConnection, name: str) -> EvalLists:
     first, last = SLICES[name]
     cap = con.execute("SELECT quantile_cont(play_time_ms, 0.99) FROM log_standard_early").fetchone()[0]
     rows = con.execute("""
-        SELECT user_id, video_id, is_click, long_view, least(play_time_ms, ?) / 1000 AS watch_s
+        SELECT user_id, video_id, is_click, long_view, least(play_time_ms, ?) / 1000 AS watch_s, time_ms, date
         FROM log_random WHERE tab = 1 AND duration_ms > 0 AND date BETWEEN ? AND ?
         ORDER BY user_id, time_ms, video_id""", [cap, first, last]).fetchnumpy()
-    return EvalLists(rows["user_id"], rows["video_id"], rows["is_click"], rows["long_view"], rows["watch_s"])
+    names = ("user_id", "video_id", "is_click", "long_view", "watch_s", "time_ms", "date")
+    return EvalLists(*(rows[name] for name in names))
