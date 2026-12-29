@@ -63,7 +63,7 @@ We broke models on purpose to test the check. One had its **long-view and watch-
 
 **And was it fair to test the new check on the same bug?** No. So a break it had never seen was made afterwards (one person in five gets someone else's vector), along with a fresh healthy model. It blocked the first and passed the second. But only narrowly, so smaller mix-ups would likely pass.
 
-> **Interview gold:** "I tested my safety check by attacking it. It failed, and here is what I learned."
+> **Lesson:** test a safety check by attacking it.
 
 ## Check yourself
 

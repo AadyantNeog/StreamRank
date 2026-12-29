@@ -81,7 +81,7 @@ Among shown videos, all were reasonable matches, so *being a match* never varied
 
 **Look at the last column.** By the usual test, the fix made things *worse*. A team without random data would have rejected it.
 
-> **Interview gold:** "Our offline metric went down when the model got better, and only randomised data told us."
+> **Lesson:** the usual offline metric went down when the model got better, and only randomised data showed it.
 
 **Is it honest to label unseen videos as "not watched"?** Not entirely: about 9% would have been long views. It works because it is right far more often than wrong, and equally wrong for everyone. The cost is that probabilities come out too low, which brings us to calibration.
 

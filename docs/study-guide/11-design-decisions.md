@@ -1,6 +1,6 @@
 # 11. Design decisions
 
-For each: what was chosen, what else was possible, why, and what it cost. Interviewers care more about the last column than the first.
+For each: what was chosen, what else was possible, why, and what it cost.
 
 ## Scope and data
 
@@ -55,13 +55,13 @@ For each: what was chosen, what else was possible, why, and what it cost. Interv
 |---|---|---|---|
 | **Epsilon 5% in every slot** | Thompson, last slot only | Nearly free, exact probabilities, five times more random data | About 1 video in 20 is a random shortlisted one |
 | **Explore within the shortlist** | The whole catalogue | Random videos are at least plausible | Can't discover what retrieval always misses |
-| **No slate RL** | Train one in the simulator | Results would only reflect our own assumptions | Not on the CV |
+| **No slate RL** | Train one in the simulator | Results would only reflect our own assumptions | Long-term effects stay unexplored |
 | **Non-inferiority check** | New must win | Routine retraining should pass | Small losses can add up |
 | **Shadow on 20%** | Every request | Full shadowing slowed real answers | Slower to collect 500 |
 
 ## Decisions that changed
 
-Being able to say "I changed my mind because..." is a strong signal.
+What the evidence overturned along the way.
 
 | At first | Then | Because |
 |---|---|---|

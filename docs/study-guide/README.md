@@ -7,9 +7,8 @@ Notes for understanding, explaining and extending this project.
 | Your goal | Read |
 |---|---|
 | Understand the whole project | Chapters 1 to 10, in order |
-| Interview tomorrow | This page, [11](11-design-decisions.md), then [12](12-interview-prep.md) |
-| Look up a word | [13](13-glossary.md) |
-| Learn by doing | [14](14-code-tour-and-exercises.md) |
+| Look up a word | [12](12-glossary.md) |
+| Learn by doing | [13](13-code-tour-and-exercises.md) |
 
 Each chapter ends with questions. Answer them out loud before opening the answers. If you can't explain something without the page in front of you, you don't know it yet.
 
@@ -28,9 +27,8 @@ Each chapter ends with questions. Answer them out loud before opening the answer
 | 9 | [Bandits and the simulator](09-bandits-and-simulator.md) | Exploration, Thompson sampling, MMR, and simulator honesty |
 | 10 | [Safe releases](10-releases.md) | Shadow mode, checks, rollback |
 | 11 | [Design decisions](11-design-decisions.md) | Every major choice, its alternatives and its price |
-| 12 | [Interview prep](12-interview-prep.md) | Pitches, questions with answers, stories |
-| 13 | [Glossary](13-glossary.md) | Every term in one line |
-| 14 | [Code tour and exercises](14-code-tour-and-exercises.md) | Where things live, and what to try |
+| 12 | [Glossary](12-glossary.md) | Every term in one line |
+| 13 | [Code tour and exercises](13-code-tour-and-exercises.md) | Where things live, and what to try |
 
 ## The project in one minute
 

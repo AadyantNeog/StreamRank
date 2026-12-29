@@ -1,4 +1,4 @@
-# 13. Glossary
+# 12. Glossary
 
 | Term | Meaning | Chapter |
 |---|---|---|

@@ -98,7 +98,7 @@ A bandit asks "what is best now?" **Reinforcement learning** asks "what is best 
 - It needs long-term signals, and this data had no useful return signal.
 - It could be shown only in the simulator, where the long-term effects would be ones *we* made up.
 
-Being able to explain why you *didn't* build something is a strength.
+Leaving it out was a decision, not an oversight.
 
 ## Check yourself
 

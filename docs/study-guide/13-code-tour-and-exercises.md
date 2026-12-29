@@ -1,4 +1,4 @@
-# 14. Code tour and exercises
+# 13. Code tour and exercises
 
 All code is in `src/streamrank/`. Run commands from the project folder.
 
